@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Steganografi LSB — Image Steganography Tool</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1c1c27;
+    --border: #2a2a3e;
+    --accent: #7c6af7;
+    --accent2: #4fd1c5;
+    --accent3: #f6ad55;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --success: #68d391;
+    --error: #fc8181;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .badge {
+    display: inline-block;
+    background: rgba(124,106,247,0.15);
+    border: 1px solid rgba(124,106,247,0.4);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 5px 16px;
+    border-radius: 20px;
+    margin-bottom: 16px;
+  }
+
+  h1 {
+    font-family: var(--mono);
+    font-size: clamp(28px, 5vw, 46px);
+    font-weight: 700;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 50%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1.1;
+    margin-bottom: 12px;
+  }
+
+  header p {
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 300;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 6px;
+    margin-bottom: 28px;
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    transition: all 0.25s;
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(124,106,247,0.4);
+  }
+
+  .tab-btn:not(.active):hover {
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 20px;
+  }
+
+  .card-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  /* Drop zone */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 40px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: rgba(124,106,247,0.03);
+    position: relative;
+  }
+
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(124,106,247,0.08);
+    transform: translateY(-2px);
+  }
+
+  .drop-zone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .drop-icon {
+    font-size: 36px;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .drop-zone p {
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .drop-zone strong {
+    color: var(--accent);
+  }
+
+  /* Input field */
+  .field {
+    margin-bottom: 18px;
+  }
+
+  .field label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .field textarea, .field input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 12px 16px;
+    transition: border-color 0.2s;
+    resize: vertical;
+    outline: none;
+  }
+
+  .field textarea:focus, .field input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,106,247,0.15);
+  }
+
+  .field textarea { min-height: 90px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 28px;
+    border: none;
+    border-radius: 10px;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(124,106,247,0.35);
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(124,106,247,0.5);
+  }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  .btn-teal {
+    background: var(--accent2);
+    color: #0a0a0f;
+    box-shadow: 0 4px 20px rgba(79,209,197,0.3);
+  }
+
+  .btn-teal:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(79,209,197,0.5);
+  }
+
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+  }
+
+  /* Image comparison */
+  .img-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 20px;
+  }
+
+  @media (max-width: 600px) { .img-compare { grid-template-columns: 1fr; } }
+
+  .img-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .img-box-label {
+    padding: 10px 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .img-box-label.original { color: var(--accent3); }
+  .img-box-label.stego { color: var(--accent2); }
+
+  .img-box canvas, .img-box img {
+    width: 100%;
+    height: 180px;
+    object-fit: contain;
+    display: block;
+    padding: 12px;
+    background: #0d0d14;
+  }
+
+  .img-meta {
+    padding: 10px 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  /* Bit stream visualizer */
+  .bit-visual {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-top: 12px;
+  }
+
+  .bit-cell {
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    transition: all 0.3s;
+  }
+
+  .bit-cell.b1 { background: rgba(124,106,247,0.2); color: var(--accent); border: 1px solid rgba(124,106,247,0.4); }
+  .bit-cell.b0 { background: rgba(107,107,138,0.1); color: var(--muted); border: 1px solid rgba(107,107,138,0.2); }
+  .bit-cell.sep { background: transparent; width: 6px; }
+
+  /* Alert */
+  .alert {
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 14px;
+    margin-top: 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .alert-success { background: rgba(104,211,145,0.1); border: 1px solid rgba(104,211,145,0.3); color: var(--success); }
+  .alert-error { background: rgba(252,129,129,0.1); border: 1px solid rgba(252,129,129,0.3); color: var(--error); }
+  .alert-info { background: rgba(124,106,247,0.1); border: 1px solid rgba(124,106,247,0.3); color: var(--accent); }
+
+  /* Progress */
+  .progress-bar {
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 2px;
+    overflow: hidden;
+    margin: 12px 0;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    transition: width 0.3s;
+  }
+
+  /* Info table */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  @media (max-width: 500px) { .info-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .info-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+
+  .info-val {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent2);
+    display: block;
+  }
+
+  .info-lbl {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 0.5px;
+  }
+
+  /* Message output box */
+  .msg-output {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 15px;
+    color: var(--accent2);
+    word-break: break-all;
+    min-height: 60px;
+    margin-top: 14px;
+    white-space: pre-wrap;
+  }
+
+  /* Tab panes */
+  .pane { display: none; }
+  .pane.active { display: block; animation: fadeIn 0.3s ease; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; } to { opacity: 1; }
+  }
+
+  /* pixel diff section */
+  .pixel-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+    margin-top: 12px;
+  }
+
+  .pixel-table th {
+    background: var(--surface2);
+    color: var(--muted);
+    padding: 8px 10px;
+    text-align: center;
+    font-weight: 400;
+    letter-spacing: 1px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pixel-table td {
+    padding: 7px 10px;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    color: var(--text);
+  }
+
+  .pixel-table tr:hover td { background: var(--surface2); }
+
+  .changed { color: var(--accent3) !important; }
+  .pos-change { color: var(--success) !important; }
+  .neg-change { color: var(--error) !important; }
+  .no-change { color: var(--muted) !important; }
+
+  /* Spinner */
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  footer {
+    text-align: center;
+    margin-top: 48px;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: var(--mono);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="badge">Kriptografi & Keamanan Informasi</div>
+    <h1>STEGANOGRAFI LSB</h1>
+    <p>Least Significant Bit Image Steganography — Sisip &amp; Ekstrak Pesan Rahasia</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('encode')">⬛ ENCODE — Sisip Pesan</button>
+    <button class="tab-btn" onclick="switchTab('decode')">🔍 DECODE — Ekstrak Pesan</button>
+    <button class="tab-btn" onclick="switchTab('theory')">📐 TEORI LSB</button>
+  </div>
+
+  <!-- ======================== ENCODE PANE ======================== -->
+  <div id="pane-encode" class="pane active">
+
+    <div class="card">
+      <div class="card-title">01 — Upload Gambar Cover</div>
+      <div class="drop-zone" id="drop-encode" ondragover="doDragOver(event,'drop-encode')" ondragleave="doDragLeave('drop-encode')" ondrop="doDropEncode(event)">
+        <input type="file" id="img-encode-input" accept="image/*" onchange="loadEncodeImage(event)">
+        <span class="drop-icon">🖼️</span>
+        <p><strong>Klik atau drag gambar ke sini</strong></p>
+        <p>Format: PNG, BMP, JPEG (disarankan PNG untuk kualitas terbaik)</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">02 — Masukkan Pesan Rahasia</div>
+      <div class="field">
+        <label>Pesan yang akan disembunyikan</label>
+        <textarea id="secret-msg" placeholder="Ketik pesan rahasia di sini..."></textarea>
+      </div>
+      <div id="capacity-info" style="display:none">
+        <div class="info-grid">
+          <div class="info-item"><span class="info-val" id="info-pixels">—</span><div class="info-lbl">Total Piksel</div></div>
+          <div class="info-item"><span class="info-val" id="info-capacity">—</span><div class="info-lbl">Kapasitas (karakter)</div></div>
+          <div class="info-item"><span class="info-val" id="info-usage">—%</span><div class="info-lbl">Penggunaan</div></div>
+        </div>
+        <div class="progress-bar" style="margin-top:14px"><div class="progress-fill" id="usage-bar" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">03 — Proses Penyisipan LSB</div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="doEncode()" id="btn-encode">
+          <span>▶</span> Sisipkan Pesan
+        </button>
+        <button class="btn btn-teal" onclick="downloadStego()" id="btn-download" disabled>
+          <span>⬇</span> Download Gambar Stego
+        </button>
+      </div>
+      <div id="encode-alert"></div>
+    </div>
+
+    <div class="card" id="compare-card" style="display:none">
+      <div class="card-title">04 — Perbandingan Gambar Asli vs Stego</div>
+      <div class="img-compare">
+        <div class="img-box">
+          <div class="img-box-label original">▪ Original</div>
+          <canvas id="canvas-original"></canvas>
+          <div class="img-meta" id="meta-original">—</div>
+        </div>
+        <div class="img-box">
+          <div class="img-box-label stego">▪ Stego (setelah LSB)</div>
+          <canvas id="canvas-stego"></canvas>
+          <div class="img-meta" id="meta-stego">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="pixel-card" style="display:none">
+      <div class="card-title">05 — Analisis Perubahan Piksel (Sampel 10 Piksel Pertama)</div>
+      <div id="pixel-table-container"></div>
+    </div>
+
+    <div class="card" id="bitstream-card" style="display:none">
+      <div class="card-title">06 — Visualisasi Bit Stream Pesan</div>
+      <div id="bitstream-container"></div>
+    </div>
+  </div>
+
+  <!-- ======================== DECODE PANE ======================== -->
+  <div id="pane-decode" class="pane">
+
+    <div class="card">
+      <div class="card-title">01 — Upload Gambar Stego</div>
+      <div class="drop-zone" id="drop-decode" ondragover="doDragOver(event,'drop-decode')" ondragleave="doDragLeave('drop-decode')" ondrop="doDropDecode(event)">
+        <input type="file" id="img-decode-input" accept="image/*" onchange="loadDecodeImage(event)">
+        <span class="drop-icon">🔍</span>
+        <p><strong>Klik atau drag gambar stego ke sini</strong></p>
+        <p>Upload gambar yang sudah mengandung pesan tersembunyi</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">02 — Ekstrak Pesan dari LSB</div>
+      <div class="btn-row">
+        <button class="btn btn-teal" onclick="doDecode()" id="btn-decode">
+          <span>🔍</span> Ekstrak Pesan
+        </button>
+      </div>
+      <div id="decode-alert"></div>
+      <div id="decode-output" style="display:none">
+        <div class="card-title" style="margin-top:18px">Pesan Ditemukan:</div>
+        <div class="msg-output" id="decoded-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================== THEORY PANE ======================== -->
+  <div id="pane-theory" class="pane">
+    <div class="card">
+      <div class="card-title">Cara Kerja Metode LSB</div>
+      <p style="color:var(--muted);font-size:14px;line-height:1.8;margin-bottom:18px">
+        Metode <strong style="color:var(--accent)">Least Significant Bit (LSB)</strong> bekerja dengan mengganti bit paling tidak signifikan (bit ke-0) dari setiap byte piksel dengan bit pesan. Perubahan nilai piksel hanya ±1, sehingga tidak terdeteksi oleh mata manusia.
+      </p>
+      <div class="card-title">Demo Interaktif — Masukkan Karakter:</div>
+      <div class="field">
+        <label>Karakter (maks 3)</label>
+        <input type="text" id="theory-input" maxlength="3" placeholder="Contoh: HI" oninput="updateTheory()" value="HI">
+      </div>
+      <div id="theory-output"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Algoritma LSB — Encode</div>
+      <pre style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:18px;overflow-x:auto;font-size:12px;line-height:1.7;color:var(--text)"><code><span style="color:var(--muted)"># ===== ENCODE (Python-equivalent logic) =====</span>
+
+<span style="color:var(--accent2)">def</span> <span style="color:var(--accent3)">encode_lsb</span>(image, message):
+    <span style="color:var(--accent)">"""Sisipkan pesan ke gambar menggunakan LSB"""</span>
+    
+    <span style="color:var(--muted)"># 1. Tambahkan delimiter akhir pesan</span>
+    msg = message + <span style="color:#90ee90">'\\x00'</span>   <span style="color:var(--muted)"># null byte = akhir pesan</span>
+    
+    <span style="color:var(--muted)"># 2. Konversi pesan ke bit stream</span>
+    bits = <span style="color:var(--accent2)">[]</span>
+    <span style="color:var(--accent2)">for</span> char <span style="color:var(--accent2)">in</span> msg:
+        byte = <span style="color:var(--accent3)">ord</span>(char)          <span style="color:var(--muted)"># ASCII/UTF-8 code</span>
+        <span style="color:var(--accent2)">for</span> i <span style="color:var(--accent2)">in</span> <span style="color:var(--accent3)">range</span>(<span style="color:#90ee90">7</span>, <span style="color:#90ee90">-1</span>, <span style="color:#90ee90">-1</span>): <span style="color:var(--muted)"># MSB → LSB</span>
+            bits.<span style="color:var(--accent3)">append</span>((byte >> i) & <span style="color:#90ee90">1</span>)
+    
+    <span style="color:var(--muted)"># 3. Ganti LSB setiap channel piksel</span>
+    pixels = image.<span style="color:var(--accent3)">getdata</span>()
+    new_pixels = <span style="color:var(--accent2)">[]</span>
+    bit_idx = <span style="color:#90ee90">0</span>
+    
+    <span style="color:var(--accent2)">for</span> pixel <span style="color:var(--accent2)">in</span> pixels:
+        new_px = <span style="color:var(--accent2)">[]</span>
+        <span style="color:var(--accent2)">for</span> channel <span style="color:var(--accent2)">in</span> pixel[:3]:   <span style="color:var(--muted)"># R, G, B</span>
+            <span style="color:var(--accent2)">if</span> bit_idx < <span style="color:var(--accent3)">len</span>(bits):
+                <span style="color:var(--muted)"># Hapus LSB lama, ganti dengan bit pesan</span>
+                new_ch = (channel & ~<span style="color:#90ee90">1</span>) | bits[bit_idx]
+                bit_idx += <span style="color:#90ee90">1</span>
+            <span style="color:var(--accent2)">else</span>:
+                new_ch = channel
+            new_px.<span style="color:var(--accent3)">append</span>(new_ch)
+        new_pixels.<span style="color:var(--accent3)">append</span>(<span style="color:var(--accent3)">tuple</span>(new_px))
+    
+    <span style="color:var(--accent2)">return</span> new_pixels</code></pre>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Algoritma LSB — Decode</div>
+      <pre style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:18px;overflow-x:auto;font-size:12px;line-height:1.7;color:var(--text)"><code><span style="color:var(--muted)"># ===== DECODE (Python-equivalent logic) =====</span>
+
+<span style="color:var(--accent2)">def</span> <span style="color:var(--accent3)">decode_lsb</span>(stego_image):
+    <span style="color:var(--accent)">"""Ekstrak pesan tersembunyi dari gambar stego"""</span>
+    
+    pixels = stego_image.<span style="color:var(--accent3)">getdata</span>()
+    bits = <span style="color:var(--accent2)">[]</span>
+    
+    <span style="color:var(--muted)"># 1. Ambil LSB dari setiap channel setiap piksel</span>
+    <span style="color:var(--accent2)">for</span> pixel <span style="color:var(--accent2)">in</span> pixels:
+        <span style="color:var(--accent2)">for</span> channel <span style="color:var(--accent2)">in</span> pixel[:3]:
+            bits.<span style="color:var(--accent3)">append</span>(channel & <span style="color:#90ee90">1</span>)  <span style="color:var(--muted)"># ambil bit ke-0</span>
+    
+    <span style="color:var(--muted)"># 2. Susun 8 bit menjadi 1 byte (karakter)</span>
+    message = <span style="color:#90ee90">""</span>
+    <span style="color:var(--accent2)">for</span> i <span style="color:var(--accent2)">in</span> <span style="color:var(--accent3)">range</span>(<span style="color:#90ee90">0</span>, <span style="color:var(--accent3)">len</span>(bits) - <span style="color:#90ee90">7</span>, <span style="color:#90ee90">8</span>):
+        byte_bits = bits[i:i+<span style="color:#90ee90">8</span>]
+        byte_val = <span style="color:var(--accent3)">int</span>(<span style="color:#90ee90">""</span>.<span style="color:var(--accent3)">join</span>(<span style="color:var(--accent3)">map</span>(<span style="color:var(--accent3)">str</span>, byte_bits)), <span style="color:#90ee90">2</span>)
+        
+        <span style="color:var(--muted)"># 3. Berhenti jika menemukan delimiter \x00</span>
+        <span style="color:var(--accent2)">if</span> byte_val == <span style="color:#90ee90">0</span>:
+            <span style="color:var(--accent2)">break</span>
+        message += <span style="color:var(--accent3)">chr</span>(byte_val)
+    
+    <span style="color:var(--accent2)">return</span> message</code></pre>
+    </div>
+  </div>
+
+  <footer>
+    Steganografi LSB &nbsp;·&nbsp; Kriptografi &amp; Keamanan Informasi &nbsp;·&nbsp; Implementasi JavaScript (Canvas API)
+  </footer>
+</div>
+
+<!-- Hidden canvases for processing -->
+<canvas id="work-canvas" style="display:none"></canvas>
+
+<script>
+// =================== STATE ===================
+let encodeImageData = null;
+let stegoImageData = null;
+let stegoBlob = null;
+let decodeImageData = null;
+const DELIMITER = '\x00';
+
+// =================== TABS ===================
+function switchTab(name) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('pane-' + name).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'theory') updateTheory();
+}
+
+// =================== DRAG DROP ===================
+function doDragOver(e, id) { e.preventDefault(); document.getElementById(id).classList.add('drag-over'); }
+function doDragLeave(id) { document.getElementById(id).classList.remove('drag-over'); }
+function doDropEncode(e) { e.preventDefault(); doDragLeave('drop-encode'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0], 'encode'); }
+function doDropDecode(e) { e.preventDefault(); doDragLeave('drop-decode'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0], 'decode'); }
+
+function loadEncodeImage(e) { if (e.target.files[0]) loadFile(e.target.files[0], 'encode'); }
+function loadDecodeImage(e) { if (e.target.files[0]) loadFile(e.target.files[0], 'decode'); }
+
+function loadFile(file, mode) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, img.width, img.height);
+      if (mode === 'encode') {
+        encodeImageData = { data, width: img.width, height: img.height, name: file.name, size: file.size };
+        renderPreview('canvas-original', data, img.width, img.height);
+        updateCapacity();
+        document.getElementById('capacity-info').style.display = 'block';
+        document.getElementById('compare-card').style.display = 'block';
+        document.getElementById('drop-encode').querySelector('p').textContent = '✅ ' + file.name + ' (' + img.width + '×' + img.height + ')';
+      } else {
+        decodeImageData = { data, width: img.width, height: img.height, name: file.name };
+        document.getElementById('drop-decode').querySelector('p').textContent = '✅ ' + file.name + ' (' + img.width + '×' + img.height + ')';
+      }
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderPreview(canvasId, imgData, w, h) {
+  const c = document.getElementById(canvasId);
+  c.width = w; c.height = h;
+  c.getContext('2d').putImageData(imgData, 0, 0);
+}
+
+// =================== CAPACITY ===================
+function updateCapacity() {
+  if (!encodeImageData) return;
+  const { width, height } = encodeImageData;
+  const totalPx = width * height;
+  const totalBits = totalPx * 3; // R, G, B each 1 bit
+  const totalChars = Math.floor(totalBits / 8) - 1; // minus delimiter
+
+  const msg = document.getElementById('secret-msg').value;
+  const msgBytes = new TextEncoder().encode(msg).length;
+  const usage = totalChars > 0 ? Math.min((msgBytes / totalChars) * 100, 100) : 0;
+
+  document.getElementById('info-pixels').textContent = totalPx.toLocaleString();
+  document.getElementById('info-capacity').textContent = totalChars.toLocaleString();
+  document.getElementById('info-usage').textContent = usage.toFixed(1) + '%';
+  document.getElementById('usage-bar').style.width = usage + '%';
+  document.getElementById('usage-bar').style.background = usage > 90
+    ? 'linear-gradient(90deg,#fc8181,#f6ad55)'
+    : usage > 70
+    ? 'linear-gradient(90deg,#f6ad55,#4fd1c5)'
+    : 'linear-gradient(90deg,var(--accent),var(--accent2))';
+}
+
+document.getElementById('secret-msg').addEventListener('input', updateCapacity);
+
+// =================== ENCODE ===================
+function doEncode() {
+  const alertEl = document.getElementById('encode-alert');
+  if (!encodeImageData) { showAlert(alertEl, 'error', '⚠️ Upload gambar cover terlebih dahulu!'); return; }
+  const msg = document.getElementById('secret-msg').value;
+  if (!msg) { showAlert(alertEl, 'error', '⚠️ Masukkan pesan yang akan disembunyikan!'); return; }
+
+  const { data, width, height } = encodeImageData;
+  const totalBits = width * height * 3;
+  const msgFull = msg + DELIMITER;
+  const msgBytes = new TextEncoder().encode(msgFull);
+  const msgBits = msgBytes.length * 8;
+
+  if (msgBits > totalBits) {
+    showAlert(alertEl, 'error', `⚠️ Pesan terlalu panjang! Kapasitas: ${Math.floor(totalBits/8)-1} karakter, pesan: ${msg.length} karakter.`);
+    return;
+  }
+
+  // Build bit array from message
+  const bits = [];
+  for (const byte of msgBytes) {
+    for (let i = 7; i >= 0; i--) bits.push((byte >> i) & 1);
+  }
+
+  // Clone image data
+  const newData = new Uint8ClampedArray(data.data);
+  let bitIdx = 0;
+
+  for (let i = 0; i < newData.length && bitIdx < bits.length; i++) {
+    if ((i + 1) % 4 === 0) continue; // skip alpha channel
+    newData[i] = (newData[i] & ~1) | bits[bitIdx++];
+  }
+
+  const stegoImgData = new ImageData(newData, width, height);
+  stegoImageData = { data: stegoImgData, width, height };
+
+  renderPreview('canvas-stego', stegoImgData, width, height);
+  document.getElementById('meta-original').textContent = `${width}×${height}px · ${encodeImageData.name}`;
+  document.getElementById('meta-stego').textContent = `${width}×${height}px · ${bits.length} bit disisipkan`;
+
+  // Build stego blob
+  const wc = document.getElementById('work-canvas');
+  wc.width = width; wc.height = height;
+  wc.getContext('2d').putImageData(stegoImgData, 0, 0);
+  wc.toBlob(blob => { stegoBlob = blob; }, 'image/png');
+
+  showAlert(alertEl, 'success', `✅ Berhasil! Pesan "${msg.length} karakter" disisipkan ke ${bits.length} piksel channel. Perubahan piksel max ±1.`);
+  document.getElementById('btn-download').disabled = false;
+
+  renderPixelTable(data.data, newData, width);
+  renderBitStream(bits, msg);
+
+  document.getElementById('pixel-card').style.display = 'block';
+  document.getElementById('bitstream-card').style.display = 'block';
+}
+
+function renderPixelTable(orig, stego, width) {
+  const count = Math.min(10, Math.floor(orig.length / 4));
+  let html = `<table class="pixel-table">
+    <tr><th>Piksel</th><th>R orig</th><th>R stego</th><th>G orig</th><th>G stego</th><th>B orig</th><th>B stego</th><th>Perubahan</th></tr>`;
+
+  for (let i = 0; i < count; i++) {
+    const base = i * 4;
+    const ro = orig[base], rs = stego[base];
+    const go = orig[base+1], gs = stego[base+1];
+    const bo = orig[base+2], bs = stego[base+2];
+    const diff = (rs-ro) + (gs-go) + (bs-bo);
+    const diffStr = diff > 0 ? `<span class="pos-change">+${diff}</span>` : diff < 0 ? `<span class="neg-change">${diff}</span>` : `<span class="no-change">0</span>`;
+    const rCls = ro !== rs ? 'changed' : '';
+    const gCls = go !== gs ? 'changed' : '';
+    const bCls = bo !== bs ? 'changed' : '';
+    html += `<tr><td>P${i+1} (${i%width},${Math.floor(i/width)})</td>
+      <td>${ro}</td><td class="${rCls}">${rs}</td>
+      <td>${go}</td><td class="${gCls}">${gs}</td>
+      <td>${bo}</td><td class="${bCls}">${bs}</td>
+      <td>${diffStr}</td></tr>`;
+  }
+  html += '</table>';
+  document.getElementById('pixel-table-container').innerHTML = html;
+}
+
+function renderBitStream(bits, msg) {
+  let html = `<p style="color:var(--muted);font-size:13px;margin-bottom:12px">Pesan: <strong style="color:var(--text)">"${msg}"</strong> → ${bits.length} bit total</p>`;
+  html += '<div class="bit-visual">';
+  for (let i = 0; i < Math.min(bits.length, 64); i++) {
+    if (i > 0 && i % 8 === 0) html += '<span class="bit-cell sep"></span>';
+    html += `<span class="bit-cell b${bits[i]}">${bits[i]}</span>`;
+  }
+  if (bits.length > 64) html += `<span style="color:var(--muted);font-size:12px;align-self:center;margin-left:8px">... +${bits.length-64} bit lagi</span>`;
+  html += '</div>';
+
+  // char breakdown
+  html += '<div style="margin-top:14px;font-family:var(--mono);font-size:12px;color:var(--muted)">';
+  const encoder = new TextEncoder();
+  const bytes = encoder.encode(msg);
+  for (let ci = 0; ci < Math.min(bytes.length, 8); ci++) {
+    const b = bytes[ci];
+    const binStr = b.toString(2).padStart(8, '0');
+    html += `<span style="margin-right:12px"><span style="color:var(--accent2)">'${String.fromCharCode(b)}'</span> = ${b} = <span style="color:var(--accent)">${binStr}</span></span>`;
+  }
+  html += '</div>';
+
+  document.getElementById('bitstream-container').innerHTML = html;
+}
+
+// =================== DOWNLOAD ===================
+function downloadStego() {
+  if (!stegoBlob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(stegoBlob);
+  a.download = 'stego_' + (encodeImageData?.name || 'output.png').replace(/\.[^/.]+$/, '') + '.png';
+  a.click();
+}
+
+// =================== DECODE ===================
+function doDecode() {
+  const alertEl = document.getElementById('decode-alert');
+  if (!decodeImageData) { showAlert(alertEl, 'error', '⚠️ Upload gambar stego terlebih dahulu!'); return; }
+
+  const { data, width, height } = decodeImageData;
+  const px = data.data;
+  const bits = [];
+
+  for (let i = 0; i < px.length; i++) {
+    if ((i + 1) % 4 === 0) continue; // skip alpha
+    bits.push(px[i] & 1);
+  }
+
+  // Assemble bytes until null
+  let message = '';
+  const bytes = [];
+  for (let i = 0; i < bits.length - 7; i += 8) {
+    let val = 0;
+    for (let j = 0; j < 8; j++) val = (val << 1) | bits[i + j];
+    if (val === 0) break;
+    bytes.push(val);
+  }
+
+  try {
+    message = new TextDecoder('utf-8').decode(new Uint8Array(bytes));
+  } catch(e) {
+    message = bytes.map(b => String.fromCharCode(b)).join('');
+  }
+
+  if (!message || message.length === 0) {
+    showAlert(alertEl, 'info', '🔍 Tidak ditemukan pesan tersembunyi dalam gambar ini, atau gambar bukan hasil encode LSB tool ini.');
+    document.getElementById('decode-output').style.display = 'none';
+    return;
+  }
+
+  showAlert(alertEl, 'success', `✅ Pesan berhasil diekstrak! (${message.length} karakter, ${bytes.length * 8} bit terbaca)`);
+  document.getElementById('decoded-msg').textContent = message;
+  document.getElementById('decode-output').style.display = 'block';
+}
+
+// =================== THEORY ===================
+function updateTheory() {
+  const input = document.getElementById('theory-input').value || 'HI';
+  const encoder = new TextEncoder();
+  const bytes = encoder.encode(input);
+
+  let html = '';
+  for (let ci = 0; ci < bytes.length; ci++) {
+    const b = bytes[ci];
+    const char = input[ci];
+    const binStr = b.toString(2).padStart(8, '0');
+    html += `<div style="margin-bottom:18px;padding:16px;background:var(--surface2);border-radius:10px;border:1px solid var(--border)">`;
+    html += `<div style="font-family:var(--mono);margin-bottom:10px"><span style="color:var(--accent2);font-size:20px">'${char}'</span> <span style="color:var(--muted)">= ASCII</span> <span style="color:var(--accent3)">${b}</span> <span style="color:var(--muted)">= biner</span> <span style="color:var(--accent)">${binStr}</span></div>`;
+    html += '<div style="display:flex;gap:4px;flex-wrap:wrap">';
+    for (let bi = 0; bi < 8; bi++) {
+      const bit = parseInt(binStr[bi]);
+      const pos = 7 - bi;
+      html += `<div style="text-align:center">
+        <div class="bit-cell b${bit}" style="width:36px;height:36px;font-size:14px">${bit}</div>
+        <div style="font-size:9px;color:var(--muted);margin-top:4px;font-family:var(--mono)">Bit ${pos}${pos===0?' (LSB)':pos===7?' (MSB)':''}</div>
+      </div>`;
+    }
+    html += '</div>';
+
+    // Show which pixel channels this would use
+    const startBit = ci * 8;
+    const startPx = Math.floor(startBit / 3);
+    html += `<div style="margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)">Disisipkan ke piksel P${startPx+1}–P${Math.floor((startBit+7)/3)+1}, channel R/G/B bergantian</div>`;
+    html += '</div>';
+  }
+
+  document.getElementById('theory-output').innerHTML = html;
+}
+
+// =================== UTILS ===================
+function showAlert(el, type, msg) {
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  el.innerHTML = `<div class="alert alert-${type}"><span>${icons[type]}</span><span>${msg}</span></div>`;
+}
+
+// Init theory on load
+updateTheory();
+</script>
+</body>
+</html>
